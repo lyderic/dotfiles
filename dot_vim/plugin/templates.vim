@@ -1,38 +1,23 @@
-if exists("g:loaded_templates")
+if exists('g:loaded_templates')
 	finish
 endif
 let g:loaded_templates = 1
 
 let s:dir = expand('~/.vim/templates')
 
-function! TemplateComplete(A, L, P)
-	return map(globpath('~/.vim/templates', a:A . '*', 0, 1),
-		\ 'fnamemodify(v:val, ":t")')
-endfunction
-
-function! Templates()
-	call s:InsertTemplateFromFZF()
-endfunction
-
-function! s:InsertTemplateFromFZF()
-	let l:header = '"Please select a template:"'
-	let l:preview = 
-		\ printf('"bat --color=always --tabs=2 %s/{}"', s:dir)
-	call fzf#run({
-		\ 'source': 'ls ' . s:dir, 
-		\ 'sink': function('s:InsertTemplate'), 
-		\ 'options': printf('--reverse --header %s --preview %s', l:header, l:preview)
-		\ })
-endfunction
-
-function! s:InsertTemplate(file)
-	let l:curpos = getpos('.')
-	execute "read " . s:dir . "/" . a:file
-	" we don't want no first line empty
-	if empty(getline(1))
-		silent! execute "1d"
+" Insert a template at the top of the buffer
+function! s:ReadTemplate(name) abort
+	let l:was_empty = line('$') == 1 && empty(getline(1))
+	execute '0read ' . fnameescape(s:dir . '/' . a:name)
+	if l:was_empty
+		silent $delete _
 	endif
-	call setpos('.', l:curpos)
+	normal! gg
+endfunction
+
+function! TemplateComplete(A, L, P)
+	return map(globpath(s:dir, a:A . '*', 0, 1),
+		\ 'fnamemodify(v:val, ":t")')
 endfunction
 
 "Toggle the current buffer's file executable status
@@ -56,8 +41,22 @@ function! ToggleExecutable()
 	echohl None
 endfunction
 
-command! -nargs=1 -complete=customlist,TemplateComplete Template 0r ~/.vim/templates/<args>
-command! SelectTemplate call Templates()
+" Make <Tab> on the command line append a space after completing :Template
+set wildcharm=<C-z>
+function! s:CmdTab() abort
+	if getcmdtype() ==# ':'
+		let l:line = getcmdline()
+		if l:line =~# '^\s*\a\w*$'
+			if getcompletion(l:line, 'cmdline') ==# ['Template']
+				return "\<C-z> "
+			endif
+		endif
+	endif
+	return "\<C-z>"
+endfunction
+cnoremap <expr> <Tab> <SID>CmdTab()
+
+command! -nargs=1 -complete=customlist,TemplateComplete Template
+	\ call s:ReadTemplate(<q-args>)
 command! ToggleExecutable call ToggleExecutable()
-nnoremap <silent> <leader>t :call Templates()<cr>
 nnoremap <silent> <leader>k :call ToggleExecutable()<cr>

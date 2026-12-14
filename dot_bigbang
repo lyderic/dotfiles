@@ -1,4 +1,4 @@
-export BIGBANG_VERSION="20260629-0"
+export BIGBANG_VERSION="20261214-0"
 
 # If this script is not sourced, it does nothing
 (return 0 2>/dev/null) || kill -INT $$
@@ -174,8 +174,11 @@ function ssa() {
 	done
 	SSH_AUTH_SOCK="/tmp/ssa.sock"
 	SSA_ENV="/tmp/ssa.env"
+	SSH_AGENT_EXPIRY=${SSH_AGENT_EXPIRY:-1800}
 	[ -S "${SSH_AUTH_SOCK}" ] || {
-		ssh-agent -a "${SSH_AUTH_SOCK}" -t 1w > "${SSA_ENV}"
+		ssh-agent \
+			-a "${SSH_AUTH_SOCK}" \
+			-t "${SSH_AGENT_EXPIRY}" > "${SSA_ENV}"
 	}
 	source "${SSA_ENV}" >/dev/null
 	echo -e "\e[2;32mssh-agent pid: ${SSH_AGENT_PID}\e[m"

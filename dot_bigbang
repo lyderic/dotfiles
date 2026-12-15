@@ -1,4 +1,4 @@
-export BIGBANG_VERSION="20261214-0"
+export BIGBANG_VERSION="20261215-0"
 
 # If this script is not sourced, it does nothing
 (return 0 2>/dev/null) || kill -INT $$
@@ -38,10 +38,10 @@ function topath() {
 	local ptype=PATH # path type (PATH, INFOPATH or MANPATH)
 	local var=
 	[ -z $2 ] && var=$1 || { ptype=$1 ; var=$2 ; }
-  case ":${!ptype}:" in
-    *":${var}:"*) :;; # already there
-    *) export "${ptype}=${var}:${!ptype}";;
-  esac
+	case ":${!ptype}:" in
+		*":${var}:"*) :;; # already there
+		*) export "${ptype}=${var}:${!ptype}";;
+	esac
 }
 function showpath() {
 	for p in PATH CDPATH MANPATH INFOPATH; do
@@ -84,18 +84,24 @@ alias cz="chezmoi --color=true"
 }
 complete -o default -o nospace -F __start_chezmoi cz
 
-# sudo aliases and their completions
-function sudoc() {
-	prog=${1:-cryptsetup}
-	which ${prog} > /dev/null 2>&1 || return
-	alias ${prog:0:3}="sudo -E ${prog}"
-	. "/usr/share/bash-completion/completions/${prog}"
-	complete -F _${prog} ${prog:0:3}
+# systemctl aliases and their completions
+function sysalias() {
+	source "/usr/share/bash-completion/completions/systemctl" || return
+  alias sys="sudo -E systemctl"
+  alias sysu="systemctl --user"
+  complete -F _systemctl sys
+  # make completion for 'sysu' behave as if '--user' was typed
+  _sysu() {
+    local old_len=${#COMP_WORDS[0]}
+    COMP_WORDS=(systemctl --user "${COMP_WORDS[@]:1}")
+    COMP_CWORD=$((COMP_CWORD + 1))
+    COMP_LINE="systemctl --user${COMP_LINE:old_len}"
+    COMP_POINT=$((COMP_POINT + ${#COMP_WORDS[0]} + 7 - old_len))
+    _systemctl systemctl "$2" "${COMP_WORDS[COMP_CWORD-1]}"
+  }
+  complete -F _sysu sysu
 }
-# systemctl and btrfs can be safely aliased 
-# however, cryptsetup causes bash -c '. ~/.bigbang' to fail
-sudoc systemctl
-sudoc btrfs
+sysalias
 
 # Useful exports
 export LESS="FRIX"
@@ -103,7 +109,7 @@ export EDITOR=vim
 export GIT_PAGER="less -erX"
 export TERM=xterm-256color
 export RIPGREP_CONFIG_PATH="${HOME}/.config/ripgreprc"
-command -v vimpop >/dev/null 2>&1 && {
+command -v vimpop >/dev/null && {
 	export VISUAL=vimpop
 }
 
@@ -111,13 +117,13 @@ command -v vimpop >/dev/null 2>&1 && {
 
 # Control functions
 function header() { echo -e "\e[93;1;44m\e[K${@}\e[m" ; }
-function ok()     { echo -e "\e[32m${@}\e[m" ; }
-function blue()   { echo -e "\e[34m${@}\e[m"  ; }
-function cyan()   { echo -e "\e[36m${@}\e[m"  ; }
-function warn()   { echo -e "\e[33m${@}\e[m" ; }
-function fail()   { echo -e "\e[31m${@}\e[m" ; }
-function bold()   { echo -e "\e[1m${@}\e[m"  ; }
-function die()    { fail ${@} ; exit 42 ; }
+function ok()		 { echo -e "\e[32m${@}\e[m" ; }
+function blue()	 { echo -e "\e[34m${@}\e[m"	; }
+function cyan()	 { echo -e "\e[36m${@}\e[m"	; }
+function warn()	 { echo -e "\e[33m${@}\e[m" ; }
+function fail()	 { echo -e "\e[31m${@}\e[m" ; }
+function bold()	 { echo -e "\e[1m${@}\e[m"	; }
+function die()		{ fail ${@} ; exit 42 ; }
 
 # tmux session: create or attach
 function z() {
@@ -160,8 +166,8 @@ export GPG_TTY=$(tty)
 
 # Wipe history when we close shell
 function finish() {
-  history -c
-  > $HOME/.bash_history
+	history -c
+	> $HOME/.bash_history
 	clear
 }
 trap finish EXIT
